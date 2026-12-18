@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TaskFlow - 夫妻共用雲端即時待辦清單</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "Noto Sans TC", "sans-serif"]
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overscroll-behavior-y: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .card-shadow {
+      box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+    }
+
+    .num-btn {
+      transition: transform 0.05s cubic-bezier(0.2, 0, 0, 1), background-color 0.06s ease, border-color 0.06s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform;
+      cursor: pointer;
+    }
+
+    .num-btn:active,
+    .num-btn.is-pressed {
+      transform: scale(0.92);
+      background-color: #dbeafe !important;
+      border-color: #3b82f6 !important;
+      color: #1d4ed8 !important;
+    }
+
+    .pin-dot {
+      transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.06s ease, border-color 0.06s ease;
+    }
+
+    .pin-dot.filled {
+      transform: scale(1.22);
+      background-color: #2563eb;
+      border-color: #2563eb;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-700">
+
+  <!-- 1. 極速數字鍵盤密碼鎖 -->
+  <section id="lockScreenOverlay" class="fixed inset-0 z-50 bg-slate-50 flex items-center justify-center p-4">
+    <div id="lockCard" class="bg-white w-full max-w-sm rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xl space-y-5">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white mx-auto flex items-center justify-center shadow-md">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">TaskFlow 家庭空間</h1>
+        <p class="text-xs sm:text-sm text-slate-500">請輸入 4 位數字密碼進入雲端清單</p>
+      </div>
+
+      <div class="py-1 flex flex-col items-center space-y-2">
+        <div id="pinDotsContainer" class="flex items-center justify-center gap-4" aria-label="4位數字密碼指示器">
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+        </div>
+        <p id="pinStatusHint" class="text-xs font-medium text-slate-500 h-4 text-center">請輸入 4 位數字密碼</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 pt-1" role="group" aria-label="數字鍵盤">
+        <button type="button" data-digit="1" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">1</button>
+        <button type="button" data-digit="2" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">2</button>
+        <button type="button" data-digit="3" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">3</button>
+        <button type="button" data-digit="4" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">4</button>
+        <button type="button" data-digit="5" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">5</button>
+        <button type="button" data-digit="6" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">6</button>
+        <button type="button" data-digit="7" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">7</button>
+        <button type="button" data-digit="8" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">8</button>
+        <button type="button" data-digit="9" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">9</button>
+        <button type="button" id="keypadClearBtn" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-100 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center">清除</button>
+        <button type="button" data-digit="0" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 text-2xl font-bold text-slate-800 hover:bg-slate-100 flex items-center justify-center">0</button>
+        <button type="button" id="keypadBackspaceBtn" aria-label="刪除最後一位數字" class="num-btn h-14 sm:h-16 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 主工作區容器 -->
+  <div id="mainAppShell" class="hidden min-h-screen flex-col">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-base sm:text-lg tracking-tight text-slate-900">TaskFlow</span>
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70">
+                <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span id="syncStatusText">準備同步雲端</span>
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">
+              集合：<span id="activeCollectionDisplay" class="font-mono text-slate-500">family_1719_tasks</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+            <button type="button" id="roleBtnHusband" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white transition-all cursor-pointer">
+              <span class="w-1.5 h-1.5 rounded-full bg-white/90"></span>
+              <span id="husbandLabelDisplay">老公</span>
+            </button>
+            <button type="button" id="roleBtnWife" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+              <span id="wifeLabelDisplay">老婆</span>
+            </button>
+            <button type="button" id="openEditNamesBtn" title="自訂雙方暱稱" aria-label="自訂雙方暱稱" class="p-1 text-slate-500 hover:text-slate-800 rounded-md cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+          </div>
+
+          <button type="button" id="openNtfyModalBtn" title="ntfy 通知設定" class="relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span class="hidden md:inline">通知</span>
+            <span id="ntfyBellDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </button>
+
+          <button type="button" id="copyShareLinkBtn" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span class="hidden sm:inline">分享</span>
+          </button>
+
+          <button type="button" id="lockAppBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 transition-colors cursor-pointer">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span>鎖定</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <div id="connectionAlertBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">!</span>
+          <div class="text-xs sm:text-sm text-amber-900">
+            <p class="font-semibold">雲端即時同步暫時受限，已啟用本機安全快取</p>
+            <p id="connectionAlertText" class="text-amber-700 mt-0.5"></p>
+          </div>
+        </div>
+        <button type="button" id="retryCloudSyncBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 shrink-0 cursor-pointer">
+          重新連線雲端
+        </button>
+      </div>
+
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="任務統計摘要">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/75 card-shadow">
+          <p class="text-xs font-medium text-slate-500">總任務數</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="totalTasksCount" class="text-3xl font-bold tracking-tight text-slate-900">0</span>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">全部項目</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/75 card-shadow">
+          <p class="text-xs font-medium text-slate-500">進行中</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="activeTasksCount" class="text-3xl font-bold tracking-tight text-blue-600">0</span>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-600">待完成</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/75 card-shadow">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-slate-500">完成率</p>
+            <span id="completionRateText" class="text-sm font-bold text-emerald-600">0%</span>
+          </div>
+          <div class="mt-3 w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="completionProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="completedSummaryText" class="mt-2 text-xs text-slate-400">已完成 0 / 0 項</p>
+        </div>
+      </section>
+
+      <!-- 新增：AI 自然語言速記區 -->
+      <section class="bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/60 rounded-2xl p-4 sm:p-5 border border-blue-200/70 card-shadow space-y-3" aria-label="AI 自然語言速記">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white">AI 速記</span>
+            <span class="text-xs sm:text-sm font-semibold text-slate-800">語音或一句話拆解成多張待辦卡片</span>
+          </div>
+          <span class="text-[11px] text-slate-500">可按 iPhone 鍵盤麥克風口述</span>
+        </div>
+
+        <textarea
+          id="aiQuickInput"
+          rows="2"
+          placeholder="例如：聽日買貓糧、下星期五前交管理費、緊急預約驗車..."
+          class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+        ></textarea>
+
+        <div class="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            id="aiParseBtn"
+            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+          >
+            智能拆解預覽
+          </button>
+        </div>
+
+        <div id="aiPreviewPanel" class="hidden pt-3 border-t border-blue-200/70 space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>請確認以下拆解結果（可移除不需要的項目）：</span>
+            <button type="button" id="aiCancelBtn" class="text-slate-500 hover:text-slate-800 underline cursor-pointer">取消</button>
+          </div>
+          <div id="aiPreviewList" class="space-y-2"></div>
+          <button
+            type="button"
+            id="aiConfirmSaveBtn"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+          >
+            確認全部加入雲端清單
+          </button>
+        </div>
+      </section>
+
+      <!-- 新增任務表單區 -->
+      <section class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/75 card-shadow" aria-label="新增待辦事項">
+        <form id="addTaskForm" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+              <span>目前記錄身份：</span>
+              <span id="currentAuthorBadgePreview" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">老公</span>
+            </div>
+            <button type="button" id="quickToggleAuthorLink" class="text-blue-600 hover:underline font-medium cursor-pointer">
+              切換建立者身份
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              id="taskTitleInput"
+              required
+              placeholder="輸入新的家庭待辦事項，例如：採買本週蔬果、預約牙醫..."
+              class="flex-1 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 transition-all"
+            />
+            <button
+              type="submit"
+              class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>新增任務</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <select id="taskTagSelect" aria-label="選擇分類標籤" class="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500 cursor-pointer">
+                  <option value="家庭">家庭</option>
+                  <option value="工作">工作</option>
+                  <option value="購物">購物</option>
+                  <option value="其他">其他</option>
+                </select>
+
+        <svg class="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+
+              </div>
+              <button type="button" id="openTagModalBtn" class="px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer">
+                管理標籤
+              </button>
+            </div>
+
+            <div class="relative">
+              <select id="taskPrioritySelect" aria-label="選擇優先級" class="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500 cursor-pointer">
+                <option value="medium">中優先級</option>
+                <option value="high">高優先級</option>
+                <option value="low">低優先級</option>
+              </select>
+<svg class="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+            </div>
+
+            <div class="relative">
+              <input
+                type="date"
+                id="taskDueDateInput"
+                aria-label="選擇到期日"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500"
+              />
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <section class="flex flex-col md:flex-row md:items-center justify-between gap-3" aria-label="任務篩選">
+        <div class="inline-flex items-center bg-slate-200/70 p-1 rounded-xl self-start">
+          <button type="button" data-status-filter="all" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-xs transition-all cursor-pointer">全部</button>
+          <button type="button" data-status-filter="active" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">進行中</button>
+          <button type="button" data-status-filter="completed" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">已完成</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="filterAuthorSelect" aria-label="依建立者篩選" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="ALL">所有成員</option>
+            <option value="husband" id="filterOptionHusband">老公新增</option>
+            <option value="wife" id="filterOptionWife">老婆新增</option>
+          </select>
+
+          <select id="filterTagSelect" aria-label="依分類標籤篩選" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="ALL">所有分類標籤</option>
+          </select>
+
+          <select id="filterPrioritySelect" aria-label="依優先級篩選" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="ALL">所有優先級</option>
+            <option value="high">高優先級</option>
+            <option value="medium">中優先級</option>
+            <option value="low">低優先級</option>
+          </select>
+
+          <button type="button" id="clearCompletedBtn" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors cursor-pointer">
+            清除已完成
+          </button>
+        </div>
+      </section>
+
+      <section id="taskListContainer" class="space-y-3" aria-live="polite" aria-label="待辦事項清單">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-500">
+          正在載入家庭待辦清單...
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-slate-200/70 bg-white/60 py-4 mt-8">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+        <span>TaskFlow 家庭雲端共用版・支援即時雙向同步</span>
+        <span>ntfy 頻道：<span id="footerNtfyTopic" class="font-mono text-slate-500">taskflow-family-1719</span></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 3. 管理分類標籤 Modal -->
+  <div id="tagManagerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">管理分類標籤</h2>
+        <button type="button" id="closeTagModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-5">
+        <form id="addTagForm" class="space-y-3">
+          <label class="block text-xs font-semibold text-slate-600">新增自訂標籤</label>
+          <div class="flex gap-2">
+            <input type="text" id="newTagNameInput" required maxlength="16" placeholder="例如：旅遊、寵物、帳單..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:bg-white focus:border-blue-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">新增</button>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <span class="text-xs text-slate-500 mr-1">標籤顏色：</span>
+            <button type="button" data-color="rose" class="color-choice-btn w-6 h-6 rounded-full bg-rose-500 ring-2 ring-offset-2 ring-rose-500 cursor-pointer"></button>
+            <button type="button" data-color="blue" class="color-choice-btn w-6 h-6 rounded-full bg-blue-500 opacity-70 hover:opacity-100 cursor-pointer"></button>
+            <button type="button" data-color="purple" class="color-choice-btn w-6 h-6 rounded-full bg-purple-500 opacity-70 hover:opacity-100 cursor-pointer"></button>
+            <button type="button" data-color="emerald" class="color-choice-btn w-6 h-6 rounded-full bg-emerald-500 opacity-70 hover:opacity-100 cursor-pointer"></button>
+            <button type="button" data-color="amber" class="color-choice-btn w-6 h-6 rounded-full bg-amber-500 opacity-70 hover:opacity-100 cursor-pointer"></button>
+            <button type="button" data-color="slate" class="color-choice-btn w-6 h-6 rounded-full bg-slate-500 opacity-70 hover:opacity-100 cursor-pointer"></button>
+          </div>
+        </form>
+        <div class="space-y-2">
+          <p class="text-xs font-semibold text-slate-600">現有標籤</p>
+          <div id="modalTagList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button type="button" id="doneTagModalBtn" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 自訂雙方暱稱 Modal -->
+  <div id="editNamesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">自訂雙方顯示暱稱</h2>
+        <button type="button" id="closeEditNamesBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <form id="editNamesForm" class="p-5 space-y-4">
+        <div>
+          <label for="husbandNameInput" class="block text-xs font-semibold text-slate-600 mb-1">第一位成員暱稱（預設：老公）</label>
+          <input type="text" id="husbandNameInput" maxlength="12" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label for="wifeNameInput" class="block text-xs font-semibold text-slate-600 mb-1">第二位成員暱稱（預設：老婆）</label>
+          <input type="text" id="wifeNameInput" maxlength="12" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelEditNamesBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer">儲存暱稱</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. ntfy 通知設定 Modal -->
+  <div id="ntfySettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">ntfy 即時推送設定</h2>
+        <button type="button" id="closeNtfyModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <form id="ntfySettingsForm" class="p-5 space-y-4">
+        <div>
+          <label for="ntfyTopicInput" class="block text-xs font-semibold text-slate-600 mb-1">ntfy 頻道名稱（Topic）</label>
+          <input type="text" id="ntfyTopicInput" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono" />
+        </div>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-slate-700">新增待辦事項時發送通知</span>
+          <input type="checkbox" id="ntfyNotifyOnCreate" class="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+        </label>
+        <label class="flex items-center justify-between py-1 cursor-pointer">
+          <span class="text-sm text-slate-700">完成待辦事項時發送通知</span>
+          <input type="checkbox" id="ntfyNotifyOnComplete" class="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+        </label>
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" id="sendTestNtfyBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 cursor-pointer">發送測試通知</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="cancelNtfyModalBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">取消</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer">儲存設定</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. 底部提示訊息 -->
+  <div id="toastNotification" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+      <span id="toastIcon" class="text-emerald-400 font-bold">✓</span>
+      <span id="toastMessage">已完成</span>
+    </div>
+  </div>
+
+  <!-- 7. 核心控制器 -->
+  <script>
+    (function () {
+      const DEFAULT_ROOM_PIN = "1719";
+      const STORAGE_ROLE_KEY = "taskflow_device_role_v1";
+      const STORAGE_NAMES_KEY = "taskflow_device_names_v1";
+      const STORAGE_NTFY_KEY = "taskflow_device_ntfy_v1";
+      const DEFAULT_NTFY = { server: "https://ntfy.sh", topic: "taskflow-family-1719", notifyOnCreate: true, notifyOnComplete: true };
+      const DEFAULT_CATEGORIES = [
+        { id: "family", name: "家庭", color: "rose" },
+        { id: "work", name: "工作", color: "blue" },
+        { id: "shopping", name: "購物", color: "purple" },
+        { id: "other", name: "其他", color: "slate" }
+      ];
+      const TAG_STYLES = {
+        rose: "bg-rose-50 text-rose-700 border-rose-200/80",
+        blue: "bg-blue-50 text-blue-700 border-blue-200/80",
+        purple: "bg-purple-50 text-purple-700 border-purple-200/80",
+        emerald: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+        amber: "bg-amber-50 text-amber-700 border-amber-200/80",
+        slate: "bg-slate-100 text-slate-700 border-slate-200/80"
+      };
+      const PRIORITY_MAP = {
+        high: { label: "高優先級", badge: "bg-rose-50 text-rose-600 border-rose-200/80", dot: "bg-rose-500" },
+        medium: { label: "中優先級", badge: "bg-amber-50 text-amber-700 border-amber-200/80", dot: "bg-amber-500" },
+        low: { label: "低優先級", badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80", dot: "bg-emerald-500" }
+      };
+
+      let pinBuffer = "";
+      let lastTapTime = 0;
+      let wasBackgrounded = false;
+      let aiDraftTasks = [];
+
+      const state = {
+        activePin: null,
+        roleKey: "husband",
+        roleNames: { husband: "老公", wife: "老婆" },
+        ntfy: { ...DEFAULT_NTFY },
+        tasks: [],
+        categories: [...DEFAULT_CATEGORIES],
+        filters: { status: "all", author: "ALL", tag: "ALL", priority: "ALL" },
+        selectedTagColor: "rose"
+      };
+
+      function safeGetStorage(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSetStorage(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function escapeHtml(text) {
+        const span = document.createElement("span");
+        span.textContent = String(text == null ? "" : text);
+        return span.innerHTML;
+      }
+
+      function showToast(message, isError) {
+        const toast = document.getElementById("toastNotification");
+        const msgEl = document.getElementById("toastMessage");
+        const iconEl = document.getElementById("toastIcon");
+        if (!toast || !msgEl || !iconEl) return;
+        msgEl.textContent = message;
+        iconEl.textContent = isError ? "!" : "✓";
+        iconEl.className = isError ? "text-rose-400 font-bold" : "text-emerald-400 font-bold";
+        toast.classList.remove("translate-y-20", "opacity-0");
+        toast.classList.add("translate-y-0", "opacity-100");
+        clearTimeout(window.__taskflowToastTimer);
+        window.__taskflowToastTimer = setTimeout(function () {
+          toast.classList.add("translate-y-20", "opacity-0");
+          toast.classList.remove("translate-y-0", "opacity-100");
+        }, 2400);
+      }
+
+      function loadDevicePreferences() {
+        const savedRole = safeGetStorage(STORAGE_ROLE_KEY);
+        if (savedRole === "husband" || savedRole === "wife") state.roleKey = savedRole;
+        try {
+          const n = JSON.parse(safeGetStorage(STORAGE_NAMES_KEY) || "null");
+          if (n && n.husband) state.roleNames.husband = String(n.husband).trim();
+          if (n && n.wife) state.roleNames.wife = String(n.wife).trim();
+        } catch (e) {}
+        try {
+          const f = JSON.parse(safeGetStorage(STORAGE_NTFY_KEY) || "null");
+          if (f && f.topic) {
+            state.ntfy = {
+              server: "https://ntfy.sh",
+              topic: String(f.topic).trim(),
+              notifyOnCreate: f.notifyOnCreate !== false,
+              notifyOnComplete: f.notifyOnComplete !== false
+            };
+          }
+        } catch (e) {}
+      }
+
+      function loadCachedRoomData(pin) {
+        const p = /^\d{4}$/.test(pin) ? pin : DEFAULT_ROOM_PIN;
+        try {
+          const t = JSON.parse(safeGetStorage("taskflow_room_tasks_" + p) || "[]");
+          state.tasks = Array.isArray(t) ? t : [];
+        } catch (e) { state.tasks = []; }
+        try {
+          const c = JSON.parse(safeGetStorage("taskflow_room_cats_" + p) || "null");
+          state.categories = Array.isArray(c) && c.length ? c : DEFAULT_CATEGORIES.slice();
+        } catch (e) { state.categories = DEFAULT_CATEGORIES.slice(); }
+      }
+
+      function persistRoomCache() {
+        if (!state.activePin) return;
+        safeSetStorage("taskflow_room_tasks_" + state.activePin, JSON.stringify(state.tasks));
+        safeSetStorage("taskflow_room_cats_" + state.activePin, JSON.stringify(state.categories));
+      }
+
+      function sendNtfyAsync(payload) {
+        const topic = (state.ntfy.topic || DEFAULT_NTFY.topic).trim();
+        if (!topic) return Promise.resolve(false);
+        const utf8Bytes = new TextEncoder().encode(payload.title || "TaskFlow");
+        let binStr = "";
+        for (let i = 0; i < utf8Bytes.length; i++) binStr += String.fromCharCode(utf8Bytes[i]);
+        const encodedTitle = "=?UTF-8?B?" + btoa(binStr) + "?=";
+        return fetch((state.ntfy.server || DEFAULT_NTFY.server) + "/" + encodeURIComponent(topic), {
+          method: "POST",
+          headers: {
+            "Title": encodedTitle,
+            "Priority": payload.priority || "default",
+            "Tags": payload.tags || "memo",
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          body: payload.message || ""
+        }).then(function (r) { return Boolean(r && r.ok); }).catch(function () { return false; });
+      }
+
+      function createAndPersistTask(item, skipCloudSingle) {
+        const authorName = state.roleKey === "wife" ? state.roleNames.wife : state.roleNames.husband;
+        const nowTs = Date.now();
+        const newTaskObj = {
+          id: "local_" + nowTs + "_" + Math.random().toString(36).slice(2, 7),
+          title: item.title,
+          tag: item.tag || "家庭",
+          priority: ["high", "medium", "low"].includes(item.priority) ? item.priority : "medium",
+          dueDate: item.dueDate || "",
+          completed: false,
+          authorKey: state.roleKey,
+          authorName: authorName,
+          createdAt: nowTs
+        };
+        state.tasks.unshift(newTaskObj);
+        persistRoomCache();
+        if (!skipCloudSingle && window.TaskFlowCloud && typeof window.TaskFlowCloud.addTask === "function") {
+          window.TaskFlowCloud.addTask(newTaskObj);
+        }
+        return newTaskObj;
+      }
+
+      function renderRoleUI() {
+        const hEl = document.getElementById("husbandLabelDisplay");
+        const wEl = document.getElementById("wifeLabelDisplay");
+        const fHEl = document.getElementById("filterOptionHusband");
+        const fWEl = document.getElementById("filterOptionWife");
+        const btnH = document.getElementById("roleBtnHusband");
+        const btnW = document.getElementById("roleBtnWife");
+        const preview = document.getElementById("currentAuthorBadgePreview");
+        if (hEl) hEl.textContent = state.roleNames.husband;
+        if (wEl) wEl.textContent = state.roleNames.wife;
+        if (fHEl) fHEl.textContent = state.roleNames.husband + "新增";
+        if (fWEl) fWEl.textContent = state.roleNames.wife + "新增";
+        if (btnH && btnW && preview) {
+          if (state.roleKey === "wife") {
+            btnW.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500 text-white transition-all cursor-pointer";
+            btnH.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer";
+            preview.textContent = state.roleNames.wife;
+            preview.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-rose-50 text-rose-700 border border-rose-200/80";
+          } else {
+            btnH.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white transition-all cursor-pointer";
+            btnW.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer";
+            preview.textContent = state.roleNames.husband;
+            preview.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200/80";
+          }
+        }
+      }
+
+      function renderNtfyIndicator() {
+        const dot = document.getElementById("ntfyBellDot");
+        const footerTopic = document.getElementById("footerNtfyTopic");
+        const active = Boolean(state.ntfy.topic) && (state.ntfy.notifyOnCreate || state.ntfy.notifyOnComplete);
+        if (dot) dot.className = active ? "w-2 h-2 rounded-full bg-emerald-500" : "w-2 h-2 rounded-full bg-slate-300";
+        if (footerTopic) footerTopic.textContent = state.ntfy.topic || DEFAULT_NTFY.topic;
+      }
+
+      function renderCategoriesUI() {
+        const map = new Map();
+        state.categories.forEach(function (c) { if (c && c.name) map.set(c.name, c); });
+        state.tasks.forEach(function (t) {
+          if (t && t.tag && !map.has(t.tag)) map.set(t.tag, { id: "legacy_" + t.tag, name: t.tag, color: "slate" });
+        });
+        const allTags = Array.from(map.values());
+        const taskTagSelect = document.getElementById("taskTagSelect");
+        const filterTagSelect = document.getElementById("filterTagSelect");
+        const modalTagList = document.getElementById("modalTagList");
+
+        if (taskTagSelect) {
+          const prev = taskTagSelect.value;
+          taskTagSelect.innerHTML = allTags.map(function (t) { return '<option value="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) + "</option>"; }).join("");
+          if (allTags.some(function (t) { return t.name === prev; })) taskTagSelect.value = prev;
+        }
+        if (filterTagSelect) {
+          const prevF = filterTagSelect.value;
+          filterTagSelect.innerHTML = '<option value="ALL">所有分類標籤</option>' + allTags.map(function (t) { return '<option value="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) + "</option>"; }).join("");
+          filterTagSelect.value = allTags.some(function (t) { return t.name === prevF; }) ? prevF : "ALL";
+        }
+        if (modalTagList) {
+          modalTagList.innerHTML = state.categories.map(function (tag) {
+            const style = TAG_STYLES[tag.color] || TAG_STYLES.slate;
+            const canDelete = state.categories.length > 1;
+            return (
+              '<div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70">' +
+                '<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold border ' + style + '">' + escapeHtml(tag.name) + "</span>" +
+                (canDelete
+                  ? '<button type="button" data-del-tag-id="' + escapeHtml(tag.id) + '" data-del-tag-doc="' + escapeHtml(tag.docId || "") + '" class="del-tag-btn text-xs font-medium text-rose-500 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 cursor-pointer">刪除</button>'
+                  : '<span class="text-xs text-slate-400">至少保留一項</span>') +
+              "</div>"
+            );
+          }).join("");
+          modalTagList.querySelectorAll(".del-tag-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const tagId = btn.getAttribute("data-del-tag-id");
+              const docId = btn.getAttribute("data-del-tag-doc");
+              if (window.TaskFlowCloud && typeof window.TaskFlowCloud.deleteCategory === "function") {
+                window.TaskFlowCloud.deleteCategory(tagId, docId);
+              }
+            });
+          });
+        }
+      }
+
+      function formatDueBadge(dueStr, completed) {
+        if (!dueStr) return null;
+        const parts = String(dueStr).split("-");
+        if (parts.length !== 3) return { text: String(dueStr), overdue: false };
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const diff = Math.round((target - today) / 86400000);
+        if (!completed && diff < 0) return { text: "已逾期 (" + dueStr + ")", overdue: true };
+        if (diff === 0) return { text: "今天到期", overdue: false };
+        if (diff === 1) return { text: "明天到期", overdue: false };
+        return { text: String(dueStr), overdue: false };
+      }
+
+      function renderTasksAndStats() {
+        const total = state.tasks.length;
+        const completedCount = state.tasks.filter(function (t) { return Boolean(t.completed); }).length;
+        const rate = total === 0 ? 0 : Math.round((completedCount / total) * 100);
+        document.getElementById("totalTasksCount").textContent = String(total);
+        document.getElementById("activeTasksCount").textContent = String(total - completedCount);
+        document.getElementById("completionRateText").textContent = rate + "%";
+        document.getElementById("completionProgressBar").style.width = rate + "%";
+        document.getElementById("completedSummaryText").textContent = "已完成 " + completedCount + " / " + total + " 項";
+        const clearBtn = document.getElementById("clearCompletedBtn");
+        clearBtn.classList.toggle("hidden", completedCount === 0);
+
+        const filtered = state.tasks.filter(function (task) {
+          if (state.filters.status === "active" && task.completed) return false;
+          if (state.filters.status === "completed" && !task.completed) return false;
+          if (state.filters.author !== "ALL" && (task.authorKey || "husband") !== state.filters.author) return false;
+          if (state.filters.tag !== "ALL" && (task.tag || "家庭") !== state.filters.tag) return false;
+          if (state.filters.priority !== "ALL" && (task.priority || "medium") !== state.filters.priority) return false;
+          return true;
+        });
+
+        const listEl = document.getElementById("taskListContainer");
+        if (filtered.length === 0) {
+          listEl.innerHTML =
+            '<div class="bg-white rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-2">' +
+              '<p class="text-sm sm:text-base font-semibold text-slate-700">目前沒有符合條件的待辦任務</p>' +
+              '<p class="text-xs sm:text-sm text-slate-400">可用上方 AI 速記或一般表單新增任務</p>' +
+            "</div>";
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function (task) {
+          const pInfo = PRIORITY_MAP[task.priority] || PRIORITY_MAP.medium;
+          const foundCat = state.categories.find(function (c) { return c.name === task.tag; });
+          const tagStyle = TAG_STYLES[(foundCat && foundCat.color) || "slate"] || TAG_STYLES.slate;
+          const dueInfo = formatDueBadge(task.dueDate, task.completed);
+          const isWife = task.authorKey === "wife";
+          const authorLabel = isWife ? state.roleNames.wife : (task.authorName || state.roleNames.husband);
+          const authorBadge = isWife ? "bg-rose-50 text-rose-700 border-rose-200/80" : "bg-blue-50 text-blue-700 border-blue-200/80";
+          const authorDot = isWife ? "bg-rose-500" : "bg-blue-500";
+
+          return (
+            '<div class="bg-white rounded-2xl p-4 border border-slate-200/75 card-shadow flex items-start justify-between gap-3 ' + (task.completed ? "opacity-75" : "") + '">' +
+              '<div class="flex items-start gap-3.5 min-w-0 flex-1">' +
+                '<button type="button" data-toggle-id="' + escapeHtml(task.id) + '" class="toggle-task-btn mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 cursor-pointer ' + (task.completed ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300 hover:border-blue-500 bg-white") + '">' +
+                  (task.completed ? "✓" : "") +
+                "</button>" +
+                '<div class="min-w-0 flex-1 space-y-2">' +
+                  '<p class="text-sm sm:text-base font-medium break-words ' + (task.completed ? "line-through text-slate-400" : "text-slate-900") + '">' + escapeHtml(task.title) + "</p>" +
+                  '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
+                    '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold border ' + authorBadge + '"><span class="w-1.5 h-1.5 rounded-full ' + authorDot + '"></span>由 ' + escapeHtml(authorLabel) + " 新增</span>" +
+                    '<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg font-medium border ' + tagStyle + '">' + escapeHtml(task.tag || "家庭") + "</span>" +
+                    '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg font-medium border ' + pInfo.badge + '"><span class="w-1.5 h-1.5 rounded-full ' + pInfo.dot + '"></span>' + pInfo.label + "</span>" +
+                    (dueInfo ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg font-medium border ' + (dueInfo.overdue ? "bg-rose-50 text-rose-600 border-rose-200 font-semibold" : "bg-slate-100 text-slate-600 border-slate-200/70") + '">' + escapeHtml(dueInfo.text) + "</span>" : "") +
+                  "</div>" +
+                "</div>" +
+              "</div>" +
+              '<button type="button" data-delete-id="' + escapeHtml(task.id) + '" class="delete-task-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">✕</button>' +
+            "</div>"
+          );
+        }).join("");
+
+        listEl.querySelectorAll(".toggle-task-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const target = state.tasks.find(function (t) { return t.id === btn.getAttribute("data-toggle-id"); });
+            if (!target) return;
+            target.completed = !target.completed;
+            persistRoomCache();
+            renderTasksAndStats();
+            if (target.completed && state.ntfy.notifyOnComplete) {
+              const actor = state.roleKey === "wife" ? state.roleNames.wife : state.roleNames.husband;
+              sendNtfyAsync({ title: "TaskFlow 任務已完成", message: actor + " 完成了待辦：" + target.title, priority: "low", tags: "white_check_mark" });
+            }
+            if (window.TaskFlowCloud && typeof window.TaskFlowCloud.toggleTask === "function") {
+              window.TaskFlowCloud.toggleTask(target, target.completed);
+            }
+          });
+        });
+
+        listEl.querySelectorAll(".delete-task-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-delete-id");
+            state.tasks = state.tasks.filter(function (t) { return t.id !== id; });
+            persistRoomCache();
+            renderTasksAndStats();
+            showToast("已刪除任務");
+            if (window.TaskFlowCloud && typeof window.TaskFlowCloud.deleteTask === "function") {
+              window.TaskFlowCloud.deleteTask(id);
+            }
+          });
+        });
+      }
+
+      function renderAiPreview() {
+        const panel = document.getElementById("aiPreviewPanel");
+        const list = document.getElementById("aiPreviewList");
+        if (!panel || !list) return;
+        if (!aiDraftTasks.length) {
+          panel.classList.add("hidden");
+          list.innerHTML = "";
+          return;
+        }
+        panel.classList.remove("hidden");
+        list.innerHTML = aiDraftTasks.map(function (item, idx) {
+          const pLabel = (PRIORITY_MAP[item.priority] || PRIORITY_MAP.medium).label;
+          return (
+            '<div class="bg-white rounded-xl p-3 border border-slate-200 flex items-start justify-between gap-2">' +
+              '<div class="text-xs sm:text-sm space-y-1">' +
+                '<div class="font-semibold text-slate-900">' + escapeHtml(item.title) + "</div>" +
+                '<div class="text-xs text-slate-500">' +
+                  "分類：" + escapeHtml(item.tag || "家庭") +
+                  " ｜ " + pLabel +
+                  (item.dueDate ? " ｜ 到期：" + escapeHtml(item.dueDate) : "") +
+                  (item.note ? " ｜ 備註：" + escapeHtml(item.note) : "") +
+                "</div>" +
+              "</div>" +
+              '<button type="button" data-ai-remove="' + idx + '" class="ai-remove-btn text-xs text-rose-500 hover:text-rose-700 px-2 py-1 cursor-pointer">移除</button>' +
+            "</div>"
+          );
+        }).join("");
+
+        list.querySelectorAll(".ai-remove-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const idx = Number(btn.getAttribute("data-ai-remove"));
+            aiDraftTasks.splice(idx, 1);
+            renderAiPreview();
+          });
+        });
+      }
+
+      function updatePinDots() {
+        const dots = document.querySelectorAll("#pinDotsContainer .pin-dot");
+        const hint = document.getElementById("pinStatusHint");
+        for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("filled", i < pinBuffer.length);
+        if (hint) {
+          hint.textContent = pinBuffer.length === 0 ? "請輸入 4 位數字密碼" : "已輸入 " + pinBuffer.length + " / 4";
+          hint.className = pinBuffer.length === 0 ? "text-xs font-medium text-slate-500 h-4 text-center" : "text-xs font-semibold text-blue-600 h-4 text-center";
+        }
+      }
+
+      function unlockImmediately(fourDigitPin) {
+        const resolvedPin = /^\d{4}$/.test(fourDigitPin) ? fourDigitPin : DEFAULT_ROOM_PIN;
+        state.activePin = resolvedPin;
+        pinBuffer = "";
+        updatePinDots();
+        loadDevicePreferences();
+        loadCachedRoomData(resolvedPin);
+        document.getElementById("lockScreenOverlay").classList.add("hidden");
+        const mainShell = document.getElementById("mainAppShell");
+        mainShell.classList.remove("hidden");
+        mainShell.style.display = "flex";
+        document.getElementById("activeCollectionDisplay").textContent = "family_" + resolvedPin + "_tasks";
+        renderRoleUI();
+        renderNtfyIndicator();
+        renderCategoriesUI();
+        renderTasksAndStats();
+        setTimeout(function () {
+          window.dispatchEvent(new CustomEvent("taskflow:room-unlocked", { detail: { pin: resolvedPin } }));
+        }, 0);
+      }
+
+      function lockScreenNow() {
+        pinBuffer = "";
+        state.activePin = null;
+        aiDraftTasks = [];
+        renderAiPreview();
+        updatePinDots();
+        const mainShell = document.getElementById("mainAppShell");
+        mainShell.classList.add("hidden");
+        mainShell.style.display = "none";
+        const overlay = document.getElementById("lockScreenOverlay");
+        overlay.classList.remove("hidden");
+        overlay.style.display = "flex";
+        window.dispatchEvent(new CustomEvent("taskflow:room-locked"));
+      }
+
+      function bindFastClick(el, handler) {
+        if (!el) return;
+        el.addEventListener("pointerdown", function (e) {
+          if (e.button !== undefined && e.button !== 0) return;
+          lastTapTime = Date.now();
+          e.preventDefault();
+          handler();
+        }, { passive: false });
+        el.addEventListener("click", function (e) {
+          if (Date.now() - lastTapTime < 450) return;
+          e.preventDefault();
+          handler();
+        });
+      }
+
+      function setupAllListeners() {
+        loadDevicePreferences();
+        lockScreenNow();
+
+        document.querySelectorAll(".num-btn[data-digit]").forEach(function (btn) {
+          const d = btn.getAttribute("data-digit");
+          bindFastClick(btn, function () {
+            if (pinBuffer.length >= 4) return;
+            pinBuffer += d;
+            if (pinBuffer.length === 4) unlockImmediately(pinBuffer);
+            else updatePinDots();
+          });
+        });
+
+        bindFastClick(document.getElementById("keypadClearBtn"), function () { pinBuffer = ""; updatePinDots(); });
+        bindFastClick(document.getElementById("keypadBackspaceBtn"), function () { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); });
+        bindFastClick(document.getElementById("lockAppBtn"), lockScreenNow);
+
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) { wasBackgrounded = true; lockScreenNow(); }
+          else if (wasBackgrounded) { wasBackgrounded = false; lockScreenNow(); }
+        });
+
+        window.addEventListener("pagehide", function () {
+          wasBackgrounded = true;
+          lockScreenNow();
+        });
+
+        window.addEventListener("pageshow", function (event) {
+          if (event.persisted || wasBackgrounded) {
+            wasBackgrounded = false;
+            lockScreenNow();
+          }
+        });
+
+        document.addEventListener("keydown", function (e) {
+          const overlay = document.getElementById("lockScreenOverlay");
+          if (!overlay || overlay.classList.contains("hidden")) return;
+          if (/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+            const btn = document.querySelector('.num-btn[data-digit="' + e.key + '"]');
+            if (btn) {
+              btn.classList.add("is-pressed");
+              setTimeout(function () { btn.classList.remove("is-pressed"); }, 80);
+            }
+            if (pinBuffer.length < 4) {
+              pinBuffer += e.key;
+              if (pinBuffer.length === 4) unlockImmediately(pinBuffer);
+              else updatePinDots();
+            }
+          } else if (e.key === "Backspace") {
+            e.preventDefault();
+            pinBuffer = pinBuffer.slice(0, -1);
+            updatePinDots();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            pinBuffer = "";
+            updatePinDots();
+          }
+        });
+
+        ["editNamesModal", "ntfySettingsModal", "tagManagerModal"].forEach(function (id) {
+          const modal = document.getElementById(id);
+          if (!modal) return;
+          modal.addEventListener("click", function (e) {
+            if (e.target === modal) modal.classList.add("hidden");
+          });
+        });
+
+        function applyRoleSelection(newRole) {
+          state.roleKey = newRole === "wife" ? "wife" : "husband";
+          safeSetStorage(STORAGE_ROLE_KEY, state.roleKey);
+          renderRoleUI();
+          showToast("已切換為「" + (state.roleKey === "wife" ? state.roleNames.wife : state.roleNames.husband) + "」身份");
+        }
+
+        document.getElementById("roleBtnHusband").addEventListener("click", function () { applyRoleSelection("husband"); });
+        document.getElementById("roleBtnWife").addEventListener("click", function () { applyRoleSelection("wife"); });
+        document.getElementById("quickToggleAuthorLink").addEventListener("click", function () {
+          applyRoleSelection(state.roleKey === "husband" ? "wife" : "husband");
+        });
+
+        // AI 速記解析與批次寫入
+        document.getElementById("aiParseBtn").addEventListener("click", async function () {
+          const inputEl = document.getElementById("aiQuickInput");
+          const btn = document.getElementById("aiParseBtn");
+          const text = (inputEl.value || "").trim();
+          if (!text) return showToast("請先輸入或用語音說出待辦內容", true);
+
+          btn.disabled = true;
+          btn.textContent = "拆解中...";
+          try {
+            const categoryNames = state.categories.map(function (c) { return c.name; });
+            const res = await fetch("/.netlify/functions/parse-tasks", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: text,
+                categories: categoryNames,
+                currentDateTime: new Date().toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }),
+                pin: state.activePin || DEFAULT_ROOM_PIN
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "AI 解析失敗");
+            const allowedTags = new Set(categoryNames);
+            aiDraftTasks = (Array.isArray(data) ? data : []).map(function (d) {
+              const chosenTag = allowedTags.has(d.tag) ? d.tag : (categoryNames[0] || "家庭");
+              const chosenPrio = ["high", "medium", "low"].includes(d.priority) ? d.priority : "medium";
+              const fullTitle = d.note ? String(d.title || "").trim() + "（" + String(d.note).trim() + "）" : String(d.title || "").trim();
+              return { title: fullTitle || text, tag: chosenTag, priority: chosenPrio, dueDate: String(d.dueDate || ""), note: String(d.note || "") };
+            });
+            renderAiPreview();
+            showToast("已拆解 " + aiDraftTasks.length + " 項待辦");
+          } catch (err) {
+            showToast(err.message || "AI 解析失敗", true);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "智能拆解預覽";
+          }
+        });
+
+        document.getElementById("aiCancelBtn").addEventListener("click", function () {
+          aiDraftTasks = [];
+          renderAiPreview();
+        });
+
+        document.getElementById("aiConfirmSaveBtn").addEventListener("click", function () {
+          if (!aiDraftTasks.length) return;
+          const count = aiDraftTasks.length;
+          const titles = [];
+          const createdBatch = [];
+          aiDraftTasks.forEach(function (item) {
+            const obj = createAndPersistTask(item, true);
+            createdBatch.push(obj);
+            titles.push(item.title);
+          });
+          if (window.TaskFlowCloud && typeof window.TaskFlowCloud.addTasksBatch === "function") {
+            window.TaskFlowCloud.addTasksBatch(createdBatch);
+          }
+          renderTasksAndStats();
+          document.getElementById("aiQuickInput").value = "";
+          aiDraftTasks = [];
+          renderAiPreview();
+          showToast("已新增 " + count + " 項 AI 待辦");
+          if (state.ntfy.notifyOnCreate) {
+            const actor = state.roleKey === "wife" ? state.roleNames.wife : state.roleNames.husband;
+            sendNtfyAsync({ title: "TaskFlow AI 批次新增", message: actor + " 新增了 " + count + " 項：" + titles.join("、"), priority: "default", tags: "sparkles,memo" });
+          }
+        });
+
+        // 傳統表單新增
+        document.getElementById("addTaskForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const titleInput = document.getElementById("taskTitleInput");
+          const title = (titleInput.value || "").trim();
+          if (!title) return;
+          const tag = document.getElementById("taskTagSelect").value || "家庭";
+          const priority = document.getElementById("taskPrioritySelect").value || "medium";
+          const dueDate = document.getElementById("taskDueDateInput").value || "";
+          titleInput.value = "";
+          document.getElementById("taskDueDateInput").value = "";
+          const created = createAndPersistTask({ title: title, tag: tag, priority: priority, dueDate: dueDate });
+          renderTasksAndStats();
+          showToast("已由「" + created.authorName + "」新增任務");
+          if (state.ntfy.notifyOnCreate) {
+            const pMap = { high: "high", medium: "default", low: "low" };
+            sendNtfyAsync({ title: "TaskFlow 新增待辦（" + tag + "）", message: created.authorName + " 新增了待辦：" + title, priority: pMap[priority] || "default", tags: priority === "high" ? "rotating_light,memo" : "memo" });
+          }
+        });
+
+        // 篩選與清除
+        document.querySelectorAll(".status-filter-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.filters.status = btn.getAttribute("data-status-filter") || "all";
+            document.querySelectorAll(".status-filter-btn").forEach(function (b) {
+              b.className = b === btn ? "status-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-xs cursor-pointer" : "status-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer";
+            });
+            renderTasksAndStats();
+          });
+        });
+        document.getElementById("filterAuthorSelect").addEventListener("change", function (e) { state.filters.author = e.target.value; renderTasksAndStats(); });
+        document.getElementById("filterTagSelect").addEventListener("change", function (e) { state.filters.tag = e.target.value; renderTasksAndStats(); });
+        document.getElementById("filterPrioritySelect").addEventListener("change", function (e) { state.filters.priority = e.target.value; renderTasksAndStats(); });
+        document.getElementById("clearCompletedBtn").addEventListener("click", function () {
+          const doneItems = state.tasks.filter(function (t) { return t.completed; });
+          if (!doneItems.length) return;
+          state.tasks = state.tasks.filter(function (t) { return !t.completed; });
+          persistRoomCache();
+          renderTasksAndStats();
+          showToast("已清除 " + doneItems.length + " 項已完成任務");
+          if (window.TaskFlowCloud && typeof window.TaskFlowCloud.clearCompleted === "function") {
+            window.TaskFlowCloud.clearCompleted(doneItems);
+          }
+        });
+
+        // Modal 控制
+        const editNamesModal = document.getElementById("editNamesModal");
+        document.getElementById("openEditNamesBtn").addEventListener("click", function () {
+          document.getElementById("husbandNameInput").value = state.roleNames.husband;
+          document.getElementById("wifeNameInput").value = state.roleNames.wife;
+          editNamesModal.classList.remove("hidden"); editNamesModal.style.display = "flex";
+        });
+        ["closeEditNamesBtn", "cancelEditNamesBtn"].forEach(function (id) {
+          document.getElementById(id).addEventListener("click", function () { editNamesModal.classList.add("hidden"); });
+        });
+        document.getElementById("editNamesForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          state.roleNames = {
+            husband: document.getElementById("husbandNameInput").value.trim() || "老公",
+            wife: document.getElementById("wifeNameInput").value.trim() || "老婆"
+          };
+          safeSetStorage(STORAGE_NAMES_KEY, JSON.stringify(state.roleNames));
+          renderRoleUI(); renderTasksAndStats();
+          editNamesModal.classList.add("hidden");
+          showToast("已更新雙方暱稱");
+        });
+
+        const ntfyModal = document.getElementById("ntfySettingsModal");
+        document.getElementById("openNtfyModalBtn").addEventListener("click", function () {
+          document.getElementById("ntfyTopicInput").value = state.ntfy.topic;
+          document.getElementById("ntfyNotifyOnCreate").checked = Boolean(state.ntfy.notifyOnCreate);
+          document.getElementById("ntfyNotifyOnComplete").checked = Boolean(state.ntfy.notifyOnComplete);
+          ntfyModal.classList.remove("hidden"); ntfyModal.style.display = "flex";
+        });
+        ["closeNtfyModalBtn", "cancelNtfyModalBtn"].forEach(function (id) {
+          document.getElementById(id).addEventListener("click", function () { ntfyModal.classList.add("hidden"); });
+        });
+        document.getElementById("ntfySettingsForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const cleanTopic = document.getElementById("ntfyTopicInput").value.trim().replace(/^https?:\/\/ntfy\.sh\//i, "") || DEFAULT_NTFY.topic;
+          state.ntfy = {
+            server: DEFAULT_NTFY.server,
+            topic: cleanTopic,
+            notifyOnCreate: document.getElementById("ntfyNotifyOnCreate").checked,
+            notifyOnComplete: document.getElementById("ntfyNotifyOnComplete").checked
+          };
+          safeSetStorage(STORAGE_NTFY_KEY, JSON.stringify(state.ntfy));
+          renderNtfyIndicator();
+          ntfyModal.classList.add("hidden");
+          showToast("已儲存 ntfy 頻道：" + cleanTopic);
+          if (window.TaskFlowCloud && typeof window.TaskFlowCloud.saveNtfyTopic === "function") {
+            window.TaskFlowCloud.saveNtfyTopic(cleanTopic);
+          }
+        });
+        document.getElementById("sendTestNtfyBtn").addEventListener("click", function () {
+          const tempTopic = document.getElementById("ntfyTopicInput").value.trim().replace(/^https?:\/\/ntfy\.sh\//i, "") || DEFAULT_NTFY.topic;
+          const prev = state.ntfy.topic;
+          state.ntfy.topic = tempTopic;
+          sendNtfyAsync({ title: "TaskFlow 測試通知", message: "已連線至頻道 " + tempTopic, priority: "default", tags: "bell" }).then(function (ok) {
+            state.ntfy.topic = prev;
+            showToast(ok ? "測試通知已發送" : "發送失敗", !ok);
+          });
+        });
+
+        const tagModal = document.getElementById("tagManagerModal");
+        document.getElementById("openTagModalBtn").addEventListener("click", function () {
+          renderCategoriesUI();
+          tagModal.classList.remove("hidden"); tagModal.style.display = "flex";
+        });
+        ["closeTagModalBtn", "doneTagModalBtn"].forEach(function (id) {
+          document.getElementById(id).addEventListener("click", function () { tagModal.classList.add("hidden"); });
+        });
+        document.querySelectorAll(".color-choice-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.selectedTagColor = btn.getAttribute("data-color") || "rose";
+            document.querySelectorAll(".color-choice-btn").forEach(function (b) {
+              const sel = b === btn;
+              b.classList.toggle("ring-2", sel); b.classList.toggle("ring-offset-2", sel); b.classList.toggle("opacity-70", !sel);
+            });
+          });
+        });
+        document.getElementById("addTagForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const input = document.getElementById("newTagNameInput");
+          const tagName = (input.value || "").trim();
+          if (!tagName) return;
+          if (state.categories.some(function (c) { return c.name.toLowerCase() === tagName.toLowerCase(); })) {
+            return showToast("此標籤已存在", true);
+          }
+          const newCat = { id: "cat_" + Date.now(), name: tagName, color: state.selectedTagColor || "rose" };
+          input.value = "";
+          state.categories.push(newCat);
+          persistRoomCache(); renderCategoriesUI();
+          document.getElementById("taskTagSelect").value = tagName;
+          showToast("已新增標籤「" + tagName + "」");
+          if (window.TaskFlowCloud && typeof window.TaskFlowCloud.addCategory === "function") {
+            window.TaskFlowCloud.addCategory(newCat);
+          }
+        });
+
+        document.getElementById("copyShareLinkBtn").addEventListener("click", function () {
+          const ta = document.createElement("textarea");
+          ta.value = window.location.href;
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+          showToast("已複製網址，輸入同一組 4 位數密碼即可共用");
+        });
+        document.getElementById("retryCloudSyncBtn").addEventListener("click", function () {
+          if (state.activePin) window.dispatchEvent(new CustomEvent("taskflow:room-unlocked", { detail: { pin: state.activePin } }));
+        });
+      }
+
+      window.TaskFlowBridge = {
+        getState: function () { return state; },
+        persistRoomCache: persistRoomCache,
+        renderCategoriesUI: renderCategoriesUI,
+        renderTasksAndStats: renderTasksAndStats,
+        renderNtfyIndicator: renderNtfyIndicator,
+        showToast: showToast,
+        setSyncBadge: function (mode, label, alertText) {
+          const badge = document.getElementById("syncStatusBadge");
+          const dot = document.getElementById("syncStatusDot");
+          const txt = document.getElementById("syncStatusText");
+          const banner = document.getElementById("connectionAlertBanner");
+          const bannerTxt = document.getElementById("connectionAlertText");
+          if (txt) txt.textContent = label;
+          if (mode === "cloud") {
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70";
+            dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
+            banner.classList.add("hidden");
+          } else if (mode === "error") {
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/70";
+            dot.className = "w-1.5 h-1.5 rounded-full bg-rose-500";
+            if (alertText) { bannerTxt.textContent = alertText; banner.classList.remove("hidden"); }
+          } else {
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70";
+            dot.className = "w-1.5 h-1.5 rounded-full bg-amber-500";
+          }
+        }
+      };
+
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupAllListeners);
+      else setupAllListeners();
+    })();
+  </script>
+
+  <!-- 8. Firebase Firestore 即時同步模組 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAM6iHtrMyKx-qWPNw2iDJbCHrqHxPKT1c",
+      authDomain: "family-taskflow-f2f47.firebaseapp.com",
+      projectId: "family-taskflow-f2f47",
+      storageBucket: "family-taskflow-f2f47.appspot.com",
+      messagingSenderId: "973049508623",
+      appId: "1:973049508623:web:ff6be94be91f3876a2847a",
+      measurementId: "G-EQ58F6T42H"
+    };
+
+    let db = null;
+    let unsubTasks = null, unsubCategories = null, unsubSettings = null;
+    let currentBoundPin = null;
+
+    try { db = getFirestore(initializeApp(firebaseConfig)); } catch (e) { db = null; }
+
+    function detachListeners() {
+      try { if (unsubTasks) unsubTasks(); } catch (e) {}
+      try { if (unsubCategories) unsubCategories(); } catch (e) {}
+      try { if (unsubSettings) unsubSettings(); } catch (e) {}
+      unsubTasks = unsubCategories = unsubSettings = null;
+      currentBoundPin = null;
+    }
+
+    function parseMillis(val) {
+      if (!val) return 0;
+      if (typeof val === "number") return val;
+      if (typeof val === "object" && typeof val.toMillis === "function") return val.toMillis();
+      if (typeof val === "object" && typeof val.seconds === "number") return val.seconds * 1000;
+      const n = Date.parse(String(val));
+      return Number.isNaN(n) ? 0 : n;
+    }
+
+    function normalizeTaskDoc(docId, rawData, roleNames) {
+      const d = rawData || {};
+      const title = d.text ?? d.title ?? d.name ?? d.content ?? "(未命名任務)";
+      const completed = Boolean(d.completed ?? d.done ?? d.isCompleted ?? false);
+      const tag = String(d.category ?? d.tag ?? "家庭").trim() || "家庭";
+      const rawPrio = String(d.priority ?? "medium").toLowerCase();
+      const priority = ["high", "medium", "low"].includes(rawPrio) ? rawPrio : "medium";
+      const dueDate = String(d.dueDate ?? d.date ?? d.deadline ?? "");
+      const rawAuthor = String(d.createdBy ?? d.authorName ?? d.author ?? d.authorKey ?? "").trim();
+      let authorKey = "husband";
+      let authorName = (roleNames && roleNames.husband) || "老公";
+      if (d.authorKey === "wife" || rawAuthor === "wife" || (roleNames && rawAuthor === roleNames.wife) || rawAuthor.indexOf("老婆") !== -1 || rawAuthor.indexOf("太太") !== -1) {
+        authorKey = "wife";
+        authorName = rawAuthor && rawAuthor !== "wife" ? rawAuthor : ((roleNames && roleNames.wife) || "老婆");
+      } else if (rawAuthor && rawAuthor !== "husband") {
+        authorKey = "husband";
+        authorName = rawAuthor;
+      }
+      return { id: docId, title: String(title), completed: completed, tag: tag, priority: priority, dueDate: dueDate, authorKey: authorKey, authorName: authorName, createdAt: parseMillis(d.createdAt ?? d.timestamp ?? d.updatedAt), raw: d };
+    }
+
+    function getRefs(pin) {
+      const base = ["artifacts", "family-taskflow-f2f47", "public", "data"];
+      return {
+        tasksCol: collection(db, ...base, "family_" + pin + "_tasks"),
+        categoriesCol: collection(db, ...base, "family_" + pin + "_categories"),
+        settingsCol: collection(db, ...base, "family_" + pin + "_settings")
+      };
+    }
+
+    function attachListenersForPin(pin) {
+      const bridge = window.TaskFlowBridge;
+      if (!bridge) return;
+      const state = bridge.getState();
+      const resolvedPin = /^\d{4}$/.test(pin) ? pin : "1719";
+      detachListeners();
+      currentBoundPin = resolvedPin;
+      if (!db) { bridge.setSyncBadge("error", "本機暫存模式", "Firebase 初始化未完成。"); return; }
+      bridge.setSyncBadge("connecting", "同步 family_" + resolvedPin + "_tasks...");
+      const refs = getRefs(resolvedPin);
+
+      unsubTasks = onSnapshot(refs.tasksCol, function (snap) {
+        const list = [];
+        snap.forEach(function (docSnap) { list.push(normalizeTaskDoc(docSnap.id, docSnap.data(), state.roleNames)); });
+        list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        state.tasks = list;
+        bridge.persistRoomCache();
+        bridge.setSyncBadge("cloud", "雲端同步中");
+        bridge.renderCategoriesUI();
+        bridge.renderTasksAndStats();
+      }, function (err) {
+        bridge.setSyncBadge("error", "雲端暫存模式", "讀取失敗（" + (err && err.code ? err.code : "offline") + "），已保留本機資料。");
+      });
+
+      unsubCategories = onSnapshot(refs.categoriesCol, function (snap) {
+        if (!snap.empty) {
+          const items = [];
+          snap.forEach(function (docSnap) {
+            const d = docSnap.data() || {};
+            if (Array.isArray(d.items)) {
+              d.items.forEach(function (it, idx) {
+                if (it && (it.name || it.label)) items.push({ id: it.id || docSnap.id + "_" + idx, name: String(it.name || it.label), color: it.color || "blue", docId: null });
+              });
+            } else if (d.name || d.label) {
+              items.push({ id: docSnap.id, docId: docSnap.id, name: String(d.name || d.label), color: d.color || "blue" });
+            }
+          });
+          if (items.length > 0) { state.categories = items; bridge.persistRoomCache(); bridge.renderCategoriesUI(); bridge.renderTasksAndStats(); }
+        }
+      }, function () {});
+
+      unsubSettings = onSnapshot(refs.settingsCol, function (snap) {
+        snap.forEach(function (docSnap) {
+          const s = docSnap.data() || {};
+          if (typeof s.ntfyTopic === "string" && s.ntfyTopic.trim()) { state.ntfy.topic = s.ntfyTopic.trim(); bridge.renderNtfyIndicator(); }
+        });
+      }, function () {});
+    }
+
+    window.TaskFlowCloud = {
+      addTask: async function (taskObj) {
+        if (!db || !currentBoundPin) return;
+        await addDoc(getRefs(currentBoundPin).tasksCol, {
+          text: taskObj.title, title: taskObj.title, category: taskObj.tag, tag: taskObj.tag,
+          priority: taskObj.priority, dueDate: taskObj.dueDate || "", completed: false,
+          createdBy: taskObj.authorName, authorKey: taskObj.authorKey, authorName: taskObj.authorName,
+          createdAt: taskObj.createdAt || Date.now()
+        });
+      },
+      addTasksBatch: async function (taskList) {
+        if (!db || !currentBoundPin || !Array.isArray(taskList) || !taskList.length) return;
+        const col = getRefs(currentBoundPin).tasksCol;
+        const batch = writeBatch(db);
+        taskList.forEach(function (taskObj, idx) {
+          const ref = doc(col);
+          batch.set(ref, {
+            text: taskObj.title, title: taskObj.title, category: taskObj.tag, tag: taskObj.tag,
+            priority: taskObj.priority, dueDate: taskObj.dueDate || "", completed: false,
+            createdBy: taskObj.authorName, authorKey: taskObj.authorKey, authorName: taskObj.authorName,
+            createdAt: (taskObj.createdAt || Date.now()) + idx
+          });
+        });
+        await batch.commit();
+      },
+      toggleTask: async function (taskObj, nextCompleted) {
+        if (!db || !currentBoundPin || !taskObj || !taskObj.id || String(taskObj.id).indexOf("local_") === 0) return;
+        const payload = { completed: Boolean(nextCompleted) };
+        if (taskObj.raw && Object.prototype.hasOwnProperty.call(taskObj.raw, "done")) payload.done = Boolean(nextCompleted);
+        await updateDoc(doc(getRefs(currentBoundPin).tasksCol, taskObj.id), payload);
+      },
+      deleteTask: async function (taskId) {
+        if (!db || !currentBoundPin || !taskId || String(taskId).indexOf("local_") === 0) return;
+        await deleteDoc(doc(getRefs(currentBoundPin).tasksCol, taskId));
+      },
+      clearCompleted: async function (completedItems) {
+        if (!db || !currentBoundPin || !Array.isArray(completedItems)) return;
+        const col = getRefs(currentBoundPin).tasksCol;
+        await Promise.all(completedItems.filter(function (i) { return i && i.id && String(i.id).indexOf("local_") !== 0; }).map(function (i) { return deleteDoc(doc(col, i.id)); }));
+      },
+      addCategory: async function (catObj) {
+        if (!db || !currentBoundPin || !catObj) return;
+        await addDoc(getRefs(currentBoundPin).categoriesCol, { name: catObj.name, color: catObj.color || "rose", createdAt: Date.now() });
+      },
+      deleteCategory: async function (tagId, docId) {
+        const bridge = window.TaskFlowBridge;
+        if (!bridge) return;
+        const state = bridge.getState();
+        state.categories = state.categories.filter(function (c) { return c.id !== tagId; });
+        bridge.persistRoomCache(); bridge.renderCategoriesUI(); bridge.renderTasksAndStats();
+        if (db && currentBoundPin && docId) await deleteDoc(doc(getRefs(currentBoundPin).categoriesCol, docId));
+      },
+      saveNtfyTopic: async function (topicName) {
+        if (!db || !currentBoundPin || !topicName) return;
+        await setDoc(doc(getRefs(currentBoundPin).settingsCol, "notifications"), { ntfyTopic: topicName, updatedAt: Date.now() }, { merge: true });
+      }
+    };
+
+    window.addEventListener("taskflow:room-unlocked", function (e) { attachListenersForPin(e && e.detail && e.detail.pin ? e.detail.pin : "1719"); });
+    window.addEventListener("taskflow:room-locked", detachListeners);
+  </script>
+</body>
+</html>
